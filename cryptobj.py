@@ -109,7 +109,7 @@ if __name__ == '__main__':
             conf.connectionTimeout = 30.0
             conf.onStateChanged = onStateChanged
             super(Raft, self).__init__(selfNodeAddr, otherNodeAddrs, conf)
-            self.__attributes = attributes_data
+            self.attributes = attributes_data
             self.nodes_data = nodes_data
             self._last_leader = None
 
