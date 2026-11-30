@@ -1,0 +1,16 @@
+{
+  "subject": {
+    "lewis": {
+      "name": "Lewis",
+      "role": "Lecturer",
+      "department": "Computing and Games"
+    },
+    "paolo": {
+      "name": "Paolo",
+      "role": "Senior Lecturer",
+      "department": "Computing and Games"
+    }
+  },
+  "resource": {},
+  "action": {}
+}
