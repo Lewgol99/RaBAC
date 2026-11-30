@@ -114,9 +114,12 @@ if __name__ == '__main__':
             self._last_leader = None
 
         @replicated
-        def attributes(self):
-            _set_enc_ctx("attributes → replicate")
-            self.__attributes += 1
+        def setAttribute(self, user, attribute, value):
+            _set_enc_ctx(f"setAttribute({user}.{attribute}) → replicate")
+            self.attributes["subject"].setdefault(user, {})[attribute] = value
+
+        def getAttribute(self, user, attribute):
+            return self.attributes["subject"][user][attribute]
 
         @replicated
         def addValue(self, value, cn):
