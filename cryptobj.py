@@ -50,12 +50,16 @@ if __name__ == '__main__':
     with open('ciphers.json', 'r') as file:
         ciphers = json.load(file)
 
+    with open('attributes.json', 'r') as file:
+        attributes = json.load(file)
+
     if len(sys.argv) < 5:
         print(Fore.YELLOW + f'Usage: {sys.argv[0]} node_name, asymmetric_cipher, key_size/curve, symmetric_cipher')
         print(Fore.YELLOW + f'Available nodes: {list(nodes.keys())}')
         print(Fore.YELLOW + f'Available asymmetric ciphers: {config["asymmetric_ciphers"]}')
         print(Fore.YELLOW + f'Available key sizes: {rsa_keys["key_sizes"]}')
         print(Fore.YELLOW + f'Available ciphers: {ciphers["ciphers"]}')
+        print(Fore.YELLOW + f'Available attributes: {attributes["attributes"]}')
         sys.exit(-1)
 
     node_name = sys.argv[1]
