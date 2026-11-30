@@ -98,7 +98,7 @@ if __name__ == '__main__':
             _election_start[0] = None
 
     class Raft(SyncObj):
-        def __init__(self, selfNodeAddr, otherNodeAddrs, nodes_data, node_name):
+        def __init__(self, selfNodeAddr, otherNodeAddrs, nodes_data, node_name, attributes_data):
             print("\n" + "="*60)
             print(f" RAFT NODE  [{node_name}]  starting up")
             print("="*60 + "\n")
@@ -109,7 +109,7 @@ if __name__ == '__main__':
             conf.connectionTimeout = 30.0
             conf.onStateChanged = onStateChanged
             super(Raft, self).__init__(selfNodeAddr, otherNodeAddrs, conf)
-            self.__attributes = 0
+            self.__attributes = attributes_data
             self.nodes_data = nodes_data
             self._last_leader = None
 
