@@ -59,7 +59,7 @@ if __name__ == '__main__':
         print(Fore.YELLOW + f'Available asymmetric ciphers: {config["asymmetric_ciphers"]}')
         print(Fore.YELLOW + f'Available key sizes: {rsa_keys["key_sizes"]}')
         print(Fore.YELLOW + f'Available ciphers: {ciphers["ciphers"]}')
-        print(Fore.YELLOW + f'Available attributes: {attributes["attributes"]}')
+        print(Fore.YELLOW + f'Available attributes: {list(attributes)}')
         sys.exit(-1)
 
     node_name = sys.argv[1]
@@ -258,7 +258,7 @@ if __name__ == '__main__':
                 _election_start[0] = None
                 print(Fore.CYAN + f'[{node_name}] Round {round_num}/'
                       f'{BOOTSTRAP_ITERATIONS}: starting fresh cluster instance...')
-                o = Raft(self_addr, partner_addrs, nodes, node_name)
+                o = Raft(self_addr, partner_addrs, nodes, node_name, attributes)
 
                 round_start = time.perf_attributes()
                 LEADER_WAIT_TIMEOUT = 30.0
@@ -285,7 +285,7 @@ if __name__ == '__main__':
               f'({completed}/{BOOTSTRAP_ITERATIONS} rounds formed a leader).')
         sys.exit(0)
 
-    o = Raft(self_addr, partner_addrs, nodes, node_name)
+    o = Raft(self_addr, partner_addrs, nodes, node_name, attributes)
     
     latency_monitor = LatencyMonitor()   # baseline commit latency (closed-loop)
 
