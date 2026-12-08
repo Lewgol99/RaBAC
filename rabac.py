@@ -92,9 +92,9 @@ if __name__ == '__main__':
 
     def onStateChanged(o, n):
         if n == _RAFT_STATE.CANDIDATE:
-            _election_start[0] = time.perf_attributes()
+            _election_start[0] = time.perf_counter()
         elif n == _RAFT_STATE.LEADER and _election_start[0]:
-            latency_ms = (time.perf_attributes() - _election_start[0]) * 1000
+            latency_ms = (time.perf_counter() - _election_start[0]) * 1000
             label = f'leader_election_{node_name}' + ('_no_crypto' if NO_CRYPTO else '')
             election_monitor._results_list.append({
                 'measurement': len(election_monitor._results_list) + 1,
@@ -124,29 +124,13 @@ if __name__ == '__main__':
             self._last_leader = None
 
         @replicated
-        def setAttribute(self, user, attribute, value):
-            _set_enc_ctx(f"setAttribute({user}.{attribute}) → replicate")
-            self.attributes["subject"].setdefault(user, {})[attribute] = value
-            print(f"[{node_name}] applied {user}.{attribute} = {value}")
+        def setAttribute(self, category, entity, attribute, value):
+            _set_enc_ctx(f"setAttribute({category}.{entity}.{attribute}) → replicate")
+            self.attributes.setdefault(category, {}).setdefault(entity, {})[attribute] = value
+            print(f"[{node_name}] applied {category}.{entity}.{attribute} = {value}")
 
-        def getAttribute(self, user, attribute):
-            return self.attributes["subject"][user][attribute]
-
-        @replicated
-        def addValue(self, value, cn):
-            _set_enc_ctx(f"addValue({value}) → replicate")
-            self.__attributes += value
-            print(
-                f"\n  {'─'*54}\n"
-                f"RAFT LOG ENTRY  [{node_name}]  seq={cn}\n"
-                f"addValue({value})  |  attributes: {self.__attributes - value} → "
-                f"{Fore.GREEN}{self.__attributes}{Style.RESET_ALL}\n"
-                f"  {'─'*54}"
-            )
-            return self.__attributes, cn
-
-        def getAttributes(self):
-            return self.__attributes
+        def getAttribute(self, category, entity, attribute):
+            return self.attributes[category][entity][attribute]
 
         def getNodes(self):
             print(self.nodes_data)
@@ -271,10 +255,10 @@ if __name__ == '__main__':
                       f'{BOOTSTRAP_ITERATIONS}: starting fresh cluster instance...')
                 o = Raft(self_addr, partner_addrs, nodes, node_name, attributes)
 
-                round_start = time.perf_attributes()
+                round_start = time.perf_counter()
                 LEADER_WAIT_TIMEOUT = 30.0
                 while o._getLeader() is None:
-                    if time.perf_attributes() - round_start > LEADER_WAIT_TIMEOUT:
+                    if time.perf_counter() - round_start > LEADER_WAIT_TIMEOUT:
                         print(Fore.RED + f'[{node_name}] Round {round_num}: '
                               f'no leader formed within {LEADER_WAIT_TIMEOUT:.0f}s — skipping round.')
                         break
@@ -320,13 +304,14 @@ if __name__ == '__main__':
         outcome = {}
 
         def callback(res, err):
-            outcome['t'] = time.perf_attributes()
+            outcome['t'] = time.perf_counter()
             outcome['err'] = err
             done.set()
 
-        start = time.perf_attributes()
-        _set_enc_ctx(f"addValue(10) seq={seq} → send")
-        o.addValue(10, seq, callback=callback)
+        start = time.perf_counter()
+        category, entity, attribute, value = updates[seq % len(updates)]
+        _set_enc_ctx(f"setAttribute({category}.{entity}.{attribute}) seq={seq} → send")
+        o.setAttribute(category, entity, attribute, value, callback=callback)
 
         if not done.wait(timeout=10):
             print(Fore.RED + f'  seq={seq} timed out — recording as censored sample')
@@ -353,13 +338,13 @@ if __name__ == '__main__':
         latency_monitor.append_last('commit_measurements')
 
     seq = 0
-    run_start = time.perf_attributes()
+    run_start = time.perf_counter()
     if RUN_DURATION_SECONDS is not None:
         print(Fore.YELLOW + f'[{node_name}] Will stop after {RUN_DURATION_SECONDS:.0f}s '
               f'of wall-clock time (Ctrl+C also still works).')
     try:
         while True:
-            if RUN_DURATION_SECONDS is not None and (time.perf_attributes() - run_start) >= RUN_DURATION_SECONDS:
+            if RUN_DURATION_SECONDS is not None and (time.perf_counter() - run_start) >= RUN_DURATION_SECONDS:
                 print(Fore.YELLOW + f'\n[{node_name}] Duration limit reached '
                       f'({RUN_DURATION_SECONDS:.0f}s) after {seq} samples. Stopping.')
                 break
