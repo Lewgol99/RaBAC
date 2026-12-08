@@ -59,9 +59,9 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 
 ## Publications
-[![Google Scholar]()
+[![Google Scholar](https://img.shields.io/badge/Google%20Scholar-4285F4?style=for-the-badge&logo=google-scholar&logoColor=white)](https://scholar.google.com/citations?user=hA6XGAQAAAAJ&hl=en)
 
-```text
+```python
 
 ```
 
