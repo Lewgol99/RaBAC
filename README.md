@@ -3,6 +3,10 @@
 The objectives of the SR-ABAC system are is implement ?? using py-abac and deployed within SEED Internet Emulator to ?? deployed in distributed systems. This validates NIST security properties such as ?? for information security and can be used as a secure engineering design for security applications. The dependencies for the protocol can be viewed and installed in the requirements.txt. 
 
 
+<img width="588" height="340" alt="image" src="https://github.com/user-attachments/assets/c07ecab2-6ebf-41cb-82d3-cd2674a3c721" />
+
+
+
 ## Original Projects
 
 ![GitHub](https://img.shields.io/badge/github-%23121011.svg?style=for-the-badge&logo=github&logoColor=white)
