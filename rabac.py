@@ -52,6 +52,16 @@ if __name__ == '__main__':
 
     with open('attributes.json', 'r') as file:
         attributes = json.load(file)
+        
+    updates = []
+    for category, entities in attributes.items():
+        for entity, attrs in entities.items():
+            for attribute, value in attrs.items():
+                updates.append((category, entity, attribute, value))
+
+    if not updates:
+        print(Fore.RED + 'Error: attributes.json has no values to replicate')
+        sys.exit(-1)
 
     if len(sys.argv) < 5:
         print(Fore.YELLOW + f'Usage: {sys.argv[0]} node_name, asymmetric_cipher, key_size/curve, symmetric_cipher')
