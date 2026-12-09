@@ -127,7 +127,7 @@ if __name__ == '__main__':
         def setAttribute(self, category, entity, attribute, value):
             _set_enc_ctx(f"setAttribute({category}.{entity}.{attribute}) → replicate")
             self.attributes.setdefault(category, {}).setdefault(entity, {})[attribute] = value
-            print(f"[{node_name}] applied {category}.{entity}.{attribute} = {value}")
+            print(f"\033[35m[{node_name}] applied {category}.{entity}.{attribute} = {value}\033[0m", file=sys.__stdout__)
 
         def getAttribute(self, category, entity, attribute):
             return self.attributes[category][entity][attribute]
