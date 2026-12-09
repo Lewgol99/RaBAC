@@ -8,20 +8,19 @@ from seedemu.core import Emulator
 from seedemu.compiler import Docker
 
 NUM_NODES    = 3
-# The repo is cloned into a folder called CryptObj so every later path stays the same.
-REPO_URL     = 'https://github.com/Lewgol99/SR-ABAC.git'
+REPO_URL     = 'https://github.com/Lewgol99/RaBAC.git'
 #GIT_USERNAME = 'Lewgol99'
 #GIT_TOKEN    = ''
 #GIT_REPO     = ''
 
-# Overwrite pysyncobj's transport/encryptor with the CryptObj versions. The install
+# Overwrite pysyncobj's transport/encryptor with the RaBAC versions. The install
 # folder depends on the base image's Python version, so look it up (without importing
 # pysyncobj, which would load the modified transport) instead of hard-coding python3.8.
 COPY_PYSYNCOBJ = (
     'D=$(python3 -c "import importlib.util as u; '
     "print(list(u.find_spec('pysyncobj').submodule_search_locations)[0])\") "
-    '&& cp CryptObj/transport.py $D/transport.py '
-    '&& cp CryptObj/encryptor.py $D/encryptor.py'
+    '&& cp RaBAC/transport.py $D/transport.py '
+    '&& cp RaBAC/encryptor.py $D/encryptor.py'
 )
 ###############################################################################
 emu     = Emulator()
@@ -60,7 +59,7 @@ nodes_b64  = base64.b64encode(nodes_json.encode()).decode()
 # Write pretty local copy
 with open('scale_nodes.json', 'w') as f:
     json.dump(nodes, f, indent=4)
-build_cmd = f"python3 -c \"import json,base64; data=json.loads(base64.b64decode('{nodes_b64}').decode()); [open('/CryptObj/'+n,'w').write(json.dumps(data,indent=4)) for n in ['scale_nodes.json','nodes.json']]\""
+build_cmd = f"python3 -c \"import json,base64; data=json.loads(base64.b64decode('{nodes_b64}').decode()); [open('/RaBAC/'+n,'w').write(json.dumps(data,indent=4)) for n in ['scale_nodes.json','nodes.json']]\""
 ###############################################################################
 # CA node — static IP on net0
 ca_host = (as166
@@ -68,16 +67,16 @@ ca_host = (as166
            .joinNetwork('net0', address='10.166.0.253'))
 ca_host.addSoftware('git')
 ca_host.addSoftware('python3')
-ca_host.addBuildCommand(f'git clone {REPO_URL} CryptObj')
-ca_host.addBuildCommand('find CryptObj -mindepth 2 -type f -exec mv -n {} CryptObj/ \\; || true')
-ca_host.addBuildCommand('chmod -R 777 CryptObj')
+ca_host.addBuildCommand(f'git clone {REPO_URL} RaBAC')
+ca_host.addBuildCommand('find RaBAC -mindepth 2 -type f -exec mv -n {} RaBAC/ \\; || true')
+ca_host.addBuildCommand('chmod -R 777 RaBAC')
 ca_host.addBuildCommand(build_cmd)
 ca_host.addBuildCommand('apt-get install -y --no-install-recommends lftp python3-pip && apt-get clean && rm -rf /var/lib/apt/lists/*')
-ca_host.addBuildCommand('pip3 install --no-cache-dir --break-system-packages -r CryptObj/requirements.txt')
+ca_host.addBuildCommand('pip3 install --no-cache-dir --break-system-packages -r RaBAC/requirements.txt')
 ca_host.addBuildCommand('pip3 check || true')
 ca_host.addBuildCommand(COPY_PYSYNCOBJ)
 ca_host.appendStartCommand('until ip route | grep -q "10.166.0.0"; do sleep 1; done')
-ca_host.appendStartCommand('cd /CryptObj && gunicorn --preload --workers 32 --timeout 120 --bind 0.0.0.0:5000 ca_server:app')
+ca_host.appendStartCommand('cd /RaBAC && gunicorn --preload --workers 32 --timeout 120 --bind 0.0.0.0:5000 ca_server:app')
 ###############################################################################
 # All nodes on net0
 for i in range(1, NUM_NODES + 1):
@@ -85,16 +84,16 @@ for i in range(1, NUM_NODES + 1):
     host = as166.createHost(name).joinNetwork('net0')
     host.addSoftware('git')
     host.addSoftware('python3')
-    host.addBuildCommand(f'git clone {REPO_URL} CryptObj')
-    host.addBuildCommand('find CryptObj -mindepth 2 -type f -exec mv -n {} CryptObj/ \\; || true')
-    host.addBuildCommand('chmod -R 777 CryptObj')
+    host.addBuildCommand(f'git clone {REPO_URL} RaBAC')
+    host.addBuildCommand('find RaBAC -mindepth 2 -type f -exec mv -n {} RaBAC/ \\; || true')
+    host.addBuildCommand('chmod -R 777 RaBAC')
     host.addBuildCommand(build_cmd)
     host.addBuildCommand('apt-get install -y --no-install-recommends lftp python3-pip && apt-get clean && rm -rf /var/lib/apt/lists/*')
-    host.addBuildCommand('pip3 install --no-cache-dir --break-system-packages -r CryptObj/requirements.txt')
+    host.addBuildCommand('pip3 install --no-cache-dir --break-system-packages -r RaBAC/requirements.txt')
     host.addBuildCommand('pip3 check || true')
     host.addBuildCommand(COPY_PYSYNCOBJ)
     host.appendStartCommand('until ip route | grep -q "10.166.0.0"; do sleep 1; done')
-    host.appendStartCommand(f'cd /CryptObj && python3 /CryptObj/cryptobj.py node{i} RSA 2048 AES')
+    host.appendStartCommand(f'cd /RaBAC && python3 -u /RaBAC/rabac.py node{i} RSA 2048 AES --no-crypto')
 ###############################################################################
 emu.addLayer(base)
 emu.addLayer(routing)
