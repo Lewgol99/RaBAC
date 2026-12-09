@@ -27,6 +27,12 @@ if __name__ == '__main__':
         BOOTSTRAP_ITERATIONS = int(sys.argv[bootstrap_index + 1])
         del sys.argv[bootstrap_index:bootstrap_index + 2]
     BOOTSTRAP_COOLDOWN = 5.0  # seconds all nodes wait between rounds
+
+    RUN_DURATION_SECONDS = None
+    if '--duration' in sys.argv:
+        duration_index = sys.argv.index('--duration')
+        RUN_DURATION_SECONDS = float(sys.argv[duration_index + 1])
+        del sys.argv[duration_index:duration_index + 2]
     # ─────────────────────────────────────────────────────────────────────
 
     with open('scale_nodes.json', 'r') as file:
@@ -44,12 +50,26 @@ if __name__ == '__main__':
     with open('ciphers.json', 'r') as file:
         ciphers = json.load(file)
 
+    with open('attributes.json', 'r') as file:
+        attributes = json.load(file)
+        
+    updates = []
+    for category, entities in attributes.items():
+        for entity, attrs in entities.items():
+            for attribute, value in attrs.items():
+                updates.append((category, entity, attribute, value))
+
+    if not updates:
+        print(Fore.RED + 'Error: attributes.json has no values to replicate')
+        sys.exit(-1)
+
     if len(sys.argv) < 5:
         print(Fore.YELLOW + f'Usage: {sys.argv[0]} node_name, asymmetric_cipher, key_size/curve, symmetric_cipher')
         print(Fore.YELLOW + f'Available nodes: {list(nodes.keys())}')
         print(Fore.YELLOW + f'Available asymmetric ciphers: {config["asymmetric_ciphers"]}')
         print(Fore.YELLOW + f'Available key sizes: {rsa_keys["key_sizes"]}')
         print(Fore.YELLOW + f'Available ciphers: {ciphers["ciphers"]}')
+        print(Fore.YELLOW + f'Available attributes: {list(attributes)}')
         sys.exit(-1)
 
     node_name = sys.argv[1]
@@ -88,7 +108,7 @@ if __name__ == '__main__':
             _election_start[0] = None
 
     class Raft(SyncObj):
-        def __init__(self, selfNodeAddr, otherNodeAddrs, nodes_data, node_name):
+        def __init__(self, selfNodeAddr, otherNodeAddrs, nodes_data, node_name, attributes_data):
             print("\n" + "="*60)
             print(f" RAFT NODE  [{node_name}]  starting up")
             print("="*60 + "\n")
@@ -99,30 +119,18 @@ if __name__ == '__main__':
             conf.connectionTimeout = 30.0
             conf.onStateChanged = onStateChanged
             super(Raft, self).__init__(selfNodeAddr, otherNodeAddrs, conf)
-            self.__counter = 0
+            self.attributes = attributes_data
             self.nodes_data = nodes_data
             self._last_leader = None
 
         @replicated
-        def incCounter(self):
-            _set_enc_ctx("incCounter → replicate")
-            self.__counter += 1
+        def setAttribute(self, category, entity, attribute, value):
+            _set_enc_ctx(f"setAttribute({category}.{entity}.{attribute}) → replicate")
+            self.attributes.setdefault(category, {}).setdefault(entity, {})[attribute] = value
+            print(f"[{node_name}] applied {category}.{entity}.{attribute} = {value}")
 
-        @replicated
-        def addValue(self, value, cn):
-            _set_enc_ctx(f"addValue({value}) → replicate")
-            self.__counter += value
-            print(
-                f"\n  {'─'*54}\n"
-                f"RAFT LOG ENTRY  [{node_name}]  seq={cn}\n"
-                f"addValue({value})  |  counter: {self.__counter - value} → "
-                f"{Fore.GREEN}{self.__counter}{Style.RESET_ALL}\n"
-                f"  {'─'*54}"
-            )
-            return self.__counter, cn
-
-        def getCounter(self):
-            return self.__counter
+        def getAttribute(self, category, entity, attribute):
+            return self.attributes[category][entity][attribute]
 
         def getNodes(self):
             print(self.nodes_data)
@@ -245,7 +253,7 @@ if __name__ == '__main__':
                 _election_start[0] = None
                 print(Fore.CYAN + f'[{node_name}] Round {round_num}/'
                       f'{BOOTSTRAP_ITERATIONS}: starting fresh cluster instance...')
-                o = Raft(self_addr, partner_addrs, nodes, node_name)
+                o = Raft(self_addr, partner_addrs, nodes, node_name, attributes)
 
                 round_start = time.perf_counter()
                 LEADER_WAIT_TIMEOUT = 30.0
@@ -272,8 +280,8 @@ if __name__ == '__main__':
               f'({completed}/{BOOTSTRAP_ITERATIONS} rounds formed a leader).')
         sys.exit(0)
 
-    o = Raft(self_addr, partner_addrs, nodes, node_name)
-
+    o = Raft(self_addr, partner_addrs, nodes, node_name, attributes)
+    
     latency_monitor = LatencyMonitor()   # baseline commit latency (closed-loop)
 
     # ── Wait for Raft to stabilise before sending ──────────────────────────
@@ -301,8 +309,9 @@ if __name__ == '__main__':
             done.set()
 
         start = time.perf_counter()
-        _set_enc_ctx(f"addValue(10) seq={seq} → send")
-        o.addValue(10, seq, callback=callback)
+        category, entity, attribute, value = updates[seq % len(updates)]
+        _set_enc_ctx(f"setAttribute({category}.{entity}.{attribute}) seq={seq} → send")
+        o.setAttribute(category, entity, attribute, value, callback=callback)
 
         if not done.wait(timeout=10):
             print(Fore.RED + f'  seq={seq} timed out — recording as censored sample')
@@ -329,8 +338,16 @@ if __name__ == '__main__':
         latency_monitor.append_last('commit_measurements')
 
     seq = 0
+    run_start = time.perf_counter()
+    if RUN_DURATION_SECONDS is not None:
+        print(Fore.YELLOW + f'[{node_name}] Will stop after {RUN_DURATION_SECONDS:.0f}s '
+              f'of wall-clock time (Ctrl+C also still works).')
     try:
         while True:
+            if RUN_DURATION_SECONDS is not None and (time.perf_counter() - run_start) >= RUN_DURATION_SECONDS:
+                print(Fore.YELLOW + f'\n[{node_name}] Duration limit reached '
+                      f'({RUN_DURATION_SECONDS:.0f}s) after {seq} samples. Stopping.')
+                break
             while o._getLeader() is None:
                 time.sleep(0.5)
             measure_commit_blocking(seq)
