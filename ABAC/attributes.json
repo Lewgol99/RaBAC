@@ -1,16 +1,20 @@
 {
   "subject": {
-    "lewis": {
+    "ID-1": {
       "name": "Lewis",
       "role": "Lecturer",
       "department": "Computing and Games"
     },
-    "paolo": {
+    "ID-2": {
       "name": "Paolo",
       "role": "Senior Lecturer",
       "department": "Computing and Games"
     }
   },
-  "resource": {},
-  "action": {}
+  "resource": {
+    "doc1": { "type": "document", "department": "Computing and Games" }
+  },
+  "action": {
+    "read": { "method": "read" }
+  }
 }
