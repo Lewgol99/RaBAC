@@ -3,12 +3,12 @@ from py_abac.storage.memory import MemoryStorage
 
 policy_json = {
     "uid": "doc-read-same-dept",
-    "description": "Managers can read documents owned by their own department, from the office network.",
+    "description": "Senior Lecturers can read documents owned by their own department, from the university network.",
     "effect": "allow",
     "targets": {"action_id": "*"},         
     "rules": {
         "subject": {                         
-            "$.role": {"condition": "Equals", "value": "manager"},
+            "$.role": {"condition": "Equals", "value": "Senior Lecturer"},
             "$.department": {"condition": "EqualsAttribute",
                              "ace": "resource", "path": "$.department"}
         },
