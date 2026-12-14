@@ -7,15 +7,10 @@ from seedemu.services import WebService
 from seedemu.core import Emulator
 from seedemu.compiler import Docker
 
-NUM_NODES    = 3
+NUM_NODES    = 4
 REPO_URL     = 'https://github.com/Lewgol99/RaBAC.git'
 #GIT_USERNAME = 'Lewgol99'
-#GIT_TOKEN    = ''
-#GIT_REPO     = ''
 
-# Overwrite pysyncobj's transport/encryptor with the RaBAC versions. The install
-# folder depends on the base image's Python version, so look it up (without importing
-# pysyncobj, which would load the modified transport) instead of hard-coding python3.8.
 COPY_PYSYNCOBJ = (
     'D=$(python3 -c "import importlib.util as u; '
     "print(list(u.find_spec('pysyncobj').submodule_search_locations)[0])\") "
