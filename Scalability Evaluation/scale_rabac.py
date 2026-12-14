@@ -52,6 +52,9 @@ if __name__ == '__main__':
 
     with open('attributes.json', 'r') as file:
         attributes = json.load(file)
+
+    with open('policy.json', 'r') as file:
+        policy = json.load(file)
         
     updates = []
     for category, entities in attributes.items():
