@@ -7,7 +7,7 @@ from seedemu.services import WebService
 from seedemu.core import Emulator
 from seedemu.compiler import Docker
 
-NUM_NODES    = 4
+NUM_NODES    = 3
 REPO_URL     = 'https://github.com/Lewgol99/RaBAC.git'
 #GIT_USERNAME = 'Lewgol99'
 
@@ -88,7 +88,13 @@ for i in range(1, NUM_NODES + 1):
     host.addBuildCommand('pip3 check || true')
     host.addBuildCommand(COPY_PYSYNCOBJ)
     host.appendStartCommand('until ip route | grep -q "10.166.0.0"; do sleep 1; done')
-    host.appendStartCommand(f'cd /RaBAC && python3 -u /RaBAC/rabac.py node{i} RSA 2048 AES --no-crypto')
+    host.appendStartCommand(f'cd /RaBAC && python3 -u /RaBAC/scale_rabac.py node{i} RSA 2048 AES --no-crypto')
+###############################################################################
+# Client node: sends access requests to the nodes (run client.py inside it)
+client = as166.createHost('client').joinNetwork('net0', address='10.166.100.10')
+client.addSoftware('git')
+client.addSoftware('python3')
+client.addBuildCommand(f'git clone {REPO_URL} RaBAC')
 ###############################################################################
 emu.addLayer(base)
 emu.addLayer(routing)
