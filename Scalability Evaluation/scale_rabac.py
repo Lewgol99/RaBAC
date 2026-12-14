@@ -66,6 +66,8 @@ if __name__ == '__main__':
         print(Fore.RED + 'Error: attributes.json has no values to replicate')
         sys.exit(-1)
 
+    updates.append(('policy', policy['uid'], 'document', policy))
+
     if len(sys.argv) < 5:
         print(Fore.YELLOW + f'Usage: {sys.argv[0]} node_name, asymmetric_cipher, key_size/curve, symmetric_cipher')
         print(Fore.YELLOW + f'Available nodes: {list(nodes.keys())}')
@@ -73,6 +75,7 @@ if __name__ == '__main__':
         print(Fore.YELLOW + f'Available key sizes: {rsa_keys["key_sizes"]}')
         print(Fore.YELLOW + f'Available ciphers: {ciphers["ciphers"]}')
         print(Fore.YELLOW + f'Available attributes: {list(attributes)}')
+        print(Fore.YELLOW + f'Available policies: {list(policy)}')
         sys.exit(-1)
 
     node_name = sys.argv[1]
@@ -92,6 +95,7 @@ if __name__ == '__main__':
 
     election_monitor = LatencyMonitor()
     _election_start = [None]
+    cluster_ready = threading.Event()
 
     def onStateChanged(o, n):
         if n == _RAFT_STATE.CANDIDATE:
@@ -121,6 +125,7 @@ if __name__ == '__main__':
             conf.node_name = node_name
             conf.connectionTimeout = 30.0
             conf.onStateChanged = onStateChanged
+            conf.onReady = cluster_ready.set
             super(Raft, self).__init__(selfNodeAddr, otherNodeAddrs, conf)
             self.attributes = attributes_data
             self.nodes_data = nodes_data
@@ -289,10 +294,9 @@ if __name__ == '__main__':
 
     # ── Wait for Raft to stabilise before sending ──────────────────────────
     print(Fore.YELLOW + f'[{node_name}] Waiting for leader election...')
-    while o._getLeader() is None:
-        time.sleep(1)
-    print(Fore.GREEN + f'[{node_name}] Leader found — waiting 10s for network to stabilise...')
-    time.sleep(10)
+    cluster_ready.wait()
+    o._getLeader()   # prints the leader banner
+    print(Fore.GREEN + f'[{node_name}] Cluster ready.')
     # ───────────────────────────────────────────────────────────────────────
 
     print(Fore.GREEN + f'[{node_name}] Starting baseline (closed-loop) measurement...')
@@ -318,7 +322,7 @@ if __name__ == '__main__':
 
         if not done.wait(timeout=10):
             print(Fore.RED + f'  seq={seq} timed out — recording as censored sample')
-            label = f'raft_roundtrip_seq{seq}_TIMEOUT' + ('_no_crypto' if NO_CRYPTO else '')
+            label = f'raft_roundtrip_seq{seq}{"_policy" if category == "policy" else ""}_TIMEOUT' + ('_no_crypto' if NO_CRYPTO else '')
             latency_monitor._results_list.append({
                 'measurement': len(latency_monitor._results_list) + 1,
                 'label': label,
@@ -331,7 +335,8 @@ if __name__ == '__main__':
             return
 
         latency_ms = (outcome['t'] - start) * 1000
-        label = f'raft_roundtrip_seq{seq}' + ('_no_crypto' if NO_CRYPTO else '')
+        tag = '_policy' if category == 'policy' else ''
+        label = f'raft_roundtrip_seq{seq}{tag}' + ('_no_crypto' if NO_CRYPTO else '')
         latency_monitor._results_list.append({
             'measurement': len(latency_monitor._results_list) + 1,
             'label': label,
@@ -351,8 +356,6 @@ if __name__ == '__main__':
                 print(Fore.YELLOW + f'\n[{node_name}] Duration limit reached '
                       f'({RUN_DURATION_SECONDS:.0f}s) after {seq} samples. Stopping.')
                 break
-            while o._getLeader() is None:
-                time.sleep(0.5)
             measure_commit_blocking(seq)
             seq += 1
     except KeyboardInterrupt:
